@@ -4,6 +4,10 @@
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
 <title>Selapanan RT - Ngadirejo v18</title>
+  <link rel="manifest" href="manifest.json">
+<meta name="theme-color" content="#0f766e">
+<link rel="apple-touch-icon" href="icon-512.png">
+
 <style>
   :root {
     --gold: #d4af37;
@@ -3094,5 +3098,13 @@ initFirebaseIfConfigured();
 sinkronFormLogin();
 terapkanModePeran();
 </script>
+  <script>
+  if ('serviceWorker' in navigator) {
+    window.addEventListener('load', () => {
+      navigator.serviceWorker.register('./sw.js');
+    });
+  }
+</script>
+
 </body>
 </html>

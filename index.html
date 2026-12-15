@@ -1130,14 +1130,18 @@ function normalisasiDB(raw) {
 }
 
 let db = normalisasiDB(JSON.parse(localStorage.getItem('selapanan_rt_v2') || 'null'));
-let fbConfig = JSON.parse(localStorage.getItem(FB_CFG_KEY) || 'null') || {
-  apiKey: '',
-  authDomain: '',
-  projectId: '',
-  storageBucket: '',
-  appId: '',
-  docId: 'kas_ngadirejo_rt01'
+const DEFAULT_FB_CONFIG = {
+  apiKey: "AIzaSyCtQQZheaV2AG7wJgB21Y3CmlCpoE4RVZs",
+   authDomain:  "kas-selapanan-rt.firebaseapp.com",
+  projectId: "kas-selapanan-rt",
+  storageBucket: "kas-selapanan-rt.firebasestorage.app",
+  messagingSenderId: "632462374139",
+  appId: "1:632462374139:web:dfe995676488022ebec5e",
+  docId: "kas_ngadirejo_rt01"
 };
+let savedFb = JSON.parse(localStorage.getItem(FB_CFG_KEY) || 'null');
+let fbConfig = (savedFb && savedFb.apiKey) ? savedFb : DEFAULT_FB_CONFIG;
+
 
 let authSession = JSON.parse(localStorage.getItem(AUTH_UI_KEY) || 'null') || {
   mode: '', // 'FIREBASE' | ''

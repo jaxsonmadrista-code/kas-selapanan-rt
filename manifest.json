@@ -1,0 +1,19 @@
+{
+  "name": "Kas Selapanan RT",
+  "short_name": "Kas RT",
+  "description": "Aplikasi Pencatatan Kas dan Iuran Selapanan RT",
+  "start_url": "/kas-selapanan-rt/",
+  "scope": "/kas-selapanan-rt/",
+  "display": "standalone",
+  "background_color": "#ffffff",
+  "theme_color": "#0f766e",
+  "orientation": "portrait",
+  "icons": [
+    {
+      "src": "icon-512.png",
+      "sizes": "512x512",
+      "type": "image/png",
+      "purpose": "any maskable"
+    }
+  ]
+}

@@ -279,10 +279,10 @@
     position: fixed; inset: 0; z-index: 80;
     background: radial-gradient(circle at 50% 15%, #162e52 0%, #070d18 72%);
     display: flex; align-items: center; justify-content: center;
-    padding: 18px;
+    padding: 18px; overflow-y: auto;
   }
   .login-card {
-    width: 100%; max-width: 410px;
+    width: 100%; max-width: 420px;
     background: linear-gradient(155deg, #10233f 0%, #091529 60%, #060f1e 100%);
     border: 1.5px solid var(--gold);
     border-radius: 16px; padding: 20px;
@@ -300,11 +300,23 @@
   .login-head p {
     margin: 2px 0 0; font-size: 11.5px; color: #b8c7de;
   }
+  .auth-tabs {
+    display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 6px;
+    margin-bottom: 10px;
+  }
+  .auth-tab {
+    background: var(--surface-2); color: var(--muted); border: 1px solid var(--border);
+    padding: 8px 10px; border-radius: 8px; font-size: 11px;
+  }
+  .auth-tab.active {
+    background: linear-gradient(135deg, var(--gold-bright), var(--gold-dark));
+    color: #0b0d10; border-color: var(--gold-bright);
+  }
   .auth-bar {
     display: flex; align-items: center; justify-content: space-between; gap: 8px;
     background: rgba(16, 35, 63, 0.65); border: 1px solid #244775;
     border-radius: 10px; padding: 8px 12px; margin: 10px 12px 0;
-    font-size: 11px; color: #cbd5e1;
+    font-size: 11px; color: #cbd5e1; flex-wrap: wrap;
   }
   .auth-email {
     font-weight: 700; color: var(--gold-bright);
@@ -454,8 +466,16 @@
 <div id="toast" class="toast">Tersimpan</div>
 
 <div id="authStatusBar" class="auth-bar hidden no-print">
-  <div>Login: <span id="authUserEmail" class="auth-email">-</span> <span id="authRoleBadge" class="badge lunas" style="margin-left:4px">PENGURUS</span></div>
-  <button type="button" class="btn-gray btn-sm" onclick="logoutEmail()">Keluar</button>
+  <div style="display:flex;align-items:center;gap:6px;flex-wrap:wrap">
+    <span>Akun: <span id="authUserEmail" class="auth-email">-</span></span>
+    <span id="authRoleBadge" class="badge lunas">PENGURUS</span>
+    <span id="authVerifyBadge" class="badge tunggak">BELUM VERIFIKASI</span>
+    <span id="cloudSyncBadge" class="badge ungu">LOKAL</span>
+  </div>
+  <div style="display:flex;gap:6px;align-items:center">
+    <button type="button" id="btnKirimVerifBar" class="btn-blue btn-sm hidden" onclick="kirimUlangVerifikasiEmail()">Kirim Verifikasi</button>
+    <button type="button" class="btn-gray btn-sm" onclick="logoutEmail()">Keluar</button>
+  </div>
 </div>
 
 <div id="loginModal" class="login-gate">
@@ -467,49 +487,60 @@
         <text x="32" y="34.8" text-anchor="middle" fill="#fff0b3" font-size="8.2" font-weight="900" font-family="Segoe UI, Arial, sans-serif">RT</text>
       </svg>
       <div>
-        <h3>Akses Login Email Kas RT</h3>
-        <p id="loginSubtitle">Masuk menggunakan email pengurus/warga</p>
+        <h3>Masuk &amp; Daftar Email Kas RT</h3>
+        <p id="loginSubtitle">Verifikasi tautan email aktif &amp; sinkronisasi cloud</p>
       </div>
     </div>
 
-    <div id="boxSetupAkun" class="hidden">
-      <div class="hint" style="margin-top:0;color:#fde68a">
-        <b>Aktivasi Awal Akun Email:</b> Buat akun email &amp; sandi pengurus pertama kali di perangkat ini.
-      </div>
-      <label>Email Pengurus</label>
-      <input id="setupEmail" type="email" placeholder="bendahara.rt@contoh.com">
-      <label>Kata Sandi (Minimal 6 Karakter)</label>
-      <input id="setupPass" type="password" placeholder="••••••••">
-      <label>Email Tamu / Pantau Warga (Opsional - Lihat Saja)</label>
-      <input id="setupGuestEmail" type="email" placeholder="warga.pantau@contoh.com">
-      <div class="flex">
-        <button type="button" class="btn-gold" onclick="simpanSetupAkunEmail()">Aktifkan &amp; Masuk</button>
-      </div>
+    <div class="auth-tabs">
+      <button type="button" id="tabAuthLogin" class="auth-tab active" onclick="pilihTabAuth('login')">🔑 Masuk Email</button>
+      <button type="button" id="tabAuthDaftar" class="auth-tab" onclick="pilihTabAuth('daftar')">✉️ Daftar Email Baru</button>
     </div>
 
+    <!-- Form Login -->
     <div id="boxFormLogin">
-      <label>Alamat Email</label>
+      <label>Alamat Email Aktif</label>
       <input id="loginEmailInput" type="email" placeholder="nama@email.com" autocomplete="email">
       <label>Kata Sandi</label>
       <input id="loginPassInput" type="password" placeholder="Masukkan kata sandi" autocomplete="current-password">
       <div class="hint" id="loginHintText">
-        Email terdaftar sebagai pengurus dapat mengubah data; email tamu (jika diatur) hanya dapat melihat laporan.
-      </div>
-      <div class="hint" style="margin-top:8px;color:#cbd5e1">
-        Ingin sekadar memantau kas &amp; laporan tanpa mengubah data? Gunakan mode baca saja di bawah.
+        Khusus bendahara/pengurus: masuk memakai email aktif yang terdaftar di Firebase Authentication. Akun harus terverifikasi email agar dapat mengelola data.
       </div>
       <div class="flex">
-        <button type="button" class="btn-gold" onclick="prosesLoginEmail()">Masuk dengan Email</button>
-        <button type="button" class="btn-gray" onclick="masukModeBacaSaja()">👁️ Masuk Baca Saja</button>
+        <button type="button" class="btn-gold" onclick="prosesLoginEmail()">Masuk Email</button>
       </div>
-      <div class="flex" style="margin-top:8px">
-        <button type="button" class="btn-green" onclick="aksesLangsungDev()">🚀 Akses Langsung Masuk (Dev)</button>
+      <div id="boxVerifikasiPending" class="hidden" style="margin-top:10px;padding:10px;border-radius:10px;border:1px dashed var(--amber);background:rgba(245,158,11,0.08)">
+        <div class="hint" style="margin-top:0;color:#fde68a">
+          Email belum terverifikasi. Klik tautan verifikasi di kotak masuk/spam email Anda, lalu tekan <b>Cek Sudah Verifikasi</b>.
+        </div>
+        <div class="flex" style="margin-top:8px">
+          <button type="button" class="btn-green btn-sm" onclick="cekStatusVerifikasiEmail()">✓ Cek Sudah Verifikasi</button>
+          <button type="button" class="btn-blue btn-sm" onclick="kirimUlangVerifikasiEmail()">Kirim Ulang Email</button>
+        </div>
       </div>
-      <div id="loginFeedback" class="hint" style="margin-top:8px;color:#fca5a5;min-height:16px"></div>
-      <div style="margin-top:10px;display:flex;justify-content:space-between;gap:8px;flex-wrap:wrap;font-size:11px">
-        <a href="javascript:void(0)" onclick="bukaAturEmailPengurus()" style="color:var(--gold-bright);text-decoration:none;font-weight:700">⚙️ Atur / Ganti Email &amp; Sandi</a>
-        <a href="javascript:void(0)" onclick="resetSesiLogin()" style="color:var(--muted);text-decoration:none">Reset Sesi</a>
+    </div>
+
+    <!-- Form Daftar Akun Email Baru -->
+    <div id="boxFormDaftar" class="hidden">
+      <label>Alamat Email Aktif</label>
+      <input id="daftarEmailInput" type="email" placeholder="nama@email.com" autocomplete="email">
+      <label>Buat Kata Sandi (Minimal 6 Karakter)</label>
+      <input id="daftarPassInput" type="password" placeholder="Minimal 6 karakter" autocomplete="new-password">
+      <label>Ulangi Kata Sandi</label>
+      <input id="daftarPassKonfInput" type="password" placeholder="Ulangi kata sandi" autocomplete="new-password">
+      <div class="hint">
+        Saat mendaftar, sistem mengirim <b>email verifikasi</b> ke alamat email aktif Anda. Buka email tersebut dan klik tautan verifikasinya sebelum melakukan perubahan data.
       </div>
+      <div class="flex">
+        <button type="button" class="btn-green" onclick="prosesDaftarEmail()">Daftar &amp; Kirim Verifikasi</button>
+      </div>
+    </div>
+
+    <div id="loginFeedback" class="hint" style="margin-top:8px;color:#fca5a5;min-height:16px"></div>
+
+    <div style="margin-top:10px;display:flex;justify-content:space-between;gap:8px;flex-wrap:wrap;font-size:11px">
+      <a href="javascript:void(0)" onclick="bukaModalKonfigFirebase()" style="color:var(--gold-bright);text-decoration:none;font-weight:700">🔥 Konfigurasi Firebase Cloud</a>
+      <a href="javascript:void(0)" onclick="resetSesiLogin()" style="color:var(--muted);text-decoration:none">Reset Sesi</a>
     </div>
   </div>
 </div>
@@ -596,7 +627,6 @@
 
 <!-- ============ 3. PINJAMAN (2 MENU: SELAPANAN & TAHUNAN) ============ -->
 <div id="page-pinjaman" class="hidden">
-  <!-- Pilihan 2 Jenis Pinjaman -->
   <div class="sub-tabs">
     <button id="tabBtnSelapanan" class="sub-tab active-selapanan" onclick="pilihMenuPinjaman('selapanan')">
       🔄 PINJAMAN SELAPANAN<br><small style="font-weight:600;opacity:0.85">Bunga tiap pertemuan</small>
@@ -606,7 +636,6 @@
     </button>
   </div>
 
-  <!-- A. SUB-MENU PINJAMAN SELAPANAN -->
   <div id="box-pinjam-selapanan">
     <div class="card">
       <div class="card-title">🔄 Pinjaman Selapanan Baru</div>
@@ -645,7 +674,6 @@
     </div>
   </div>
 
-  <!-- B. SUB-MENU PINJAMAN TAHUNAN -->
   <div id="box-pinjam-tahunan" class="hidden">
     <div class="card">
       <div class="card-title" style="color:#ddd6fe">📅 Pinjaman Tahunan Baru</div>
@@ -751,7 +779,6 @@
     </p>
     <div id="listArsipPeriode" class="warga-list"></div>
   </div>
-
 </div>
 
 <!-- MODAL DETAIL ARSIP -->
@@ -803,6 +830,47 @@
   </div>
 </div>
 
+<!-- MODAL KONFIGURASI FIREBASE -->
+<div id="modalFirebase" class="modal-backdrop hidden">
+  <div class="modal-box modal-wide" style="max-width:520px">
+    <div class="card-title">🔥 Konfigurasi Firebase Auth &amp; Firestore</div>
+    <div class="hint" style="margin-top:0">
+      Salin konfigurasi Web App dari <b>Firebase Console &rarr; Project Settings &rarr; Your apps</b> agar autentikasi email &amp; penyimpanan data tersinkron ke cloud.
+    </div>
+    <label>API Key</label>
+    <input id="fbApiKey" placeholder="AIzaSy...">
+    <div class="grid-2">
+      <div>
+        <label>Auth Domain</label>
+        <input id="fbAuthDomain" placeholder="proyek-rt.firebaseapp.com">
+      </div>
+      <div>
+        <label>Project ID</label>
+        <input id="fbProjectId" placeholder="proyek-rt">
+      </div>
+    </div>
+    <div class="grid-2">
+      <div>
+        <label>Storage Bucket (Opsional)</label>
+        <input id="fbStorageBucket" placeholder="proyek-rt.firebasestorage.app">
+      </div>
+      <div>
+        <label>App ID</label>
+        <input id="fbAppId" placeholder="1:123456:web:abcdef">
+      </div>
+    </div>
+    <label>ID Dokumen Kas RT di Firestore</label>
+    <input id="fbDocId" value="kas_ngadirejo_rt01" placeholder="kas_ngadirejo_rt01">
+    <div class="hint" style="color:#fde68a">
+      <b>Aturan Keamanan Firestore:</b> Kunci akses tulis pada <i>Firestore Rules</i> sesuai pengguna terverifikasi/pengurus agar keamanan data tetap terjaga di sisi server.
+    </div>
+    <div class="flex">
+      <button type="button" class="btn-gold" onclick="simpanKonfigFirebase()">Simpan &amp; Hubungkan</button>
+      <button type="button" class="btn-gray" onclick="tutupModalFirebase()">Tutup</button>
+    </div>
+  </div>
+</div>
+
 <!-- ============ 6. PENGATURAN ============ -->
 <div id="page-pengaturan" class="hidden">
   <div class="card">
@@ -813,25 +881,22 @@
   </div>
 
   <div class="card">
-    <div class="card-title">📧 Pengaturan Akses Login Email</div>
+    <div class="card-title">📧 Akun Email &amp; Cloud Firebase</div>
     <p class="hint" style="margin-top:0">
-      Atur email utama pengurus (akses penuh) dan email tamu opsional (mode baca/lihat saja). Data kredensial disimpan lokal di browser perangkat ini.
+      Status verifikasi email akun yang login menentukan izin mengubah data. Anda juga dapat mengatur koneksi Firebase atau beralih ke akses email terverifikasi.
     </p>
-    <label>Email Pengurus Utama</label>
-    <input id="setEmailPengurus" type="email" placeholder="bendahara.rt@contoh.com">
-    <label>Kata Sandi Pengurus (Kosongkan jika tidak ingin mengubah)</label>
-    <input id="setPassPengurus" type="password" placeholder="••••••">
-    <label>Email Tamu / Pantau (Opsional - Mode Baca Saja)</label>
-    <input id="setEmailTamu" type="email" placeholder="warga.pantau@contoh.com">
-    <label>Mode Akses Saat Ini</label>
-    <select id="setModeAkses" onchange="gantiModeAksesDariPengaturan()">
-      <option value="ADMIN">Pengurus (Ubah &amp; Kelola Data)</option>
-      <option value="READONLY">Mode Baca Saja (Lihat Saja)</option>
-    </select>
+    <div style="font-size:12px;margin-bottom:8px;line-height:1.6">
+      <div>Email Aktif: <b id="setInfoEmail" style="color:var(--gold-bright)">Belum login</b></div>
+      <div>Status Verifikasi Email: <b id="setInfoVerif">-</b></div>
+      <div>Mode Akses Saat Ini: <b id="setInfoMode">-</b></div>
+    </div>
     <div class="flex" style="flex-wrap:wrap">
-      <button type="button" class="btn-blue" onclick="simpanAksesEmail()">Simpan Akses Email</button>
-      <button type="button" class="btn-gray" onclick="masukModeBacaSaja()">Mode Baca Saja</button>
-      <button type="button" class="btn-gray" onclick="logoutEmail()">Kunci / Keluar</button>
+      <button type="button" class="btn-blue" onclick="kirimUlangVerifikasiEmail()">Kirim Email Verifikasi</button>
+      <button type="button" class="btn-green" onclick="cekStatusVerifikasiEmail()">Cek Verifikasi</button>
+    </div>
+    <div class="flex" style="flex-wrap:wrap">
+      <button type="button" class="btn-gold" onclick="bukaModalKonfigFirebase()">Konfigurasi Firebase</button>
+      <button type="button" class="btn-gray" onclick="logoutEmail()">Keluar</button>
     </div>
   </div>
 
@@ -995,7 +1060,24 @@
   <button onclick="pindah('pengaturan',this)"><span class="ico">⚙️</span>Pengaturan</button>
 </nav>
 
-<script>
+<script type="module">
+import { initializeApp, getApps } from 'https://www.gstatic.com/firebasejs/10.14.1/firebase-app.js';
+import {
+  getAuth,
+  onAuthStateChanged,
+  signInWithEmailAndPassword,
+  createUserWithEmailAndPassword,
+  sendEmailVerification,
+  signOut
+} from 'https://www.gstatic.com/firebasejs/10.14.1/firebase-auth.js';
+import {
+  getFirestore,
+  doc,
+  getDoc,
+  setDoc,
+  onSnapshot
+} from 'https://www.gstatic.com/firebasejs/10.14.1/firebase-firestore.js';
+
 const DEFAULT_DB = {
   setting: {
     wilayah: 'Desa Ngadirejo - RT 01',
@@ -1027,118 +1109,410 @@ const DEFAULT_DB = {
   saldo: 1250000
 };
 
-let db = JSON.parse(localStorage.getItem('selapanan_rt_v2') || 'null') || JSON.parse(JSON.stringify(DEFAULT_DB));
-if (!db.pinjamanTahunan) db.pinjamanTahunan = [];
-if (!db.riwayatPeriode) db.riwayatPeriode = [];
-if (!db.arsipPeriode) db.arsipPeriode = [];
-if (db.saldoAwal === undefined) db.saldoAwal = Number(db.saldo || 0);
-if (db.setting.bungaTahunan === undefined) db.setting.bungaTahunan = 10;
-if (db.setting.ketua === undefined) db.setting.ketua = '';
-if (db.setting.sekretaris === undefined) db.setting.sekretaris = '';
-if (db.setting.bendahara === undefined) db.setting.bendahara = '';
-if (Array.isArray(db.warga)) {
-  db.warga.forEach(w => {
+const FB_CFG_KEY = 'selapanan_rt_firebase_cfg_v1';
+const AUTH_UI_KEY = 'selapanan_rt_auth_ui_v1';
+
+function normalisasiDB(raw) {
+  const base = JSON.parse(JSON.stringify(DEFAULT_DB));
+  const merged = { ...base, ...(raw || {}), setting: { ...base.setting, ...((raw && raw.setting) || {}) } };
+  if (!Array.isArray(merged.warga)) merged.warga = base.warga;
+  if (!Array.isArray(merged.pinjamanTahunan)) merged.pinjamanTahunan = [];
+  if (!Array.isArray(merged.kematian)) merged.kematian = [];
+  if (!Array.isArray(merged.mutasi)) merged.mutasi = [];
+  if (!Array.isArray(merged.riwayatPeriode)) merged.riwayatPeriode = [];
+  if (!Array.isArray(merged.arsipPeriode)) merged.arsipPeriode = [];
+  if (merged.saldoAwal === undefined) merged.saldoAwal = Number(merged.saldo || 0);
+  merged.warga.forEach(w => {
     if (w.bungaTunggakan === undefined) w.bungaTunggakan = 0;
     if (w.saldoTitipan === undefined) w.saldoTitipan = 0;
   });
+  return merged;
 }
 
+let db = normalisasiDB(JSON.parse(localStorage.getItem('selapanan_rt_v2') || 'null'));
+let fbConfig = JSON.parse(localStorage.getItem(FB_CFG_KEY) || 'null') || {
+  apiKey: '',
+  authDomain: '',
+  projectId: '',
+  storageBucket: '',
+  appId: '',
+  docId: 'kas_ngadirejo_rt01'
+};
+
+let authSession = JSON.parse(localStorage.getItem(AUTH_UI_KEY) || 'null') || {
+  mode: '', // 'FIREBASE' | ''
+  email: '',
+  emailVerified: false
+};
+
+let fbAuth = null;
+let fbDb = null;
+let unsubscribeDoc = null;
+let isApplyingRemoteSnapshot = false;
 let activeFilter = 'ALL';
 let toastTimer = null;
+let arsipDetailAktifIdx = -1;
+
+function hasValidFirebaseConfig() {
+  return Boolean(fbConfig && fbConfig.apiKey && fbConfig.authDomain && fbConfig.projectId && fbConfig.appId);
+}
 
 function showToast(msg) {
   const el = document.getElementById('toast');
   el.innerText = '✓ ' + msg;
   el.classList.add('show');
   clearTimeout(toastTimer);
-  toastTimer = setTimeout(() => el.classList.remove('show'), 2300);
+  toastTimer = setTimeout(() => el.classList.remove('show'), 2500);
+}
+
+function setLoginFeedback(msg, isError = true) {
+  const fb = document.getElementById('loginFeedback');
+  if (!fb) return;
+  fb.style.color = isError ? '#fca5a5' : '#6ee7b7';
+  fb.innerText = msg || '';
+}
+
+function isReadOnlyMode() {
+  if (authSession.mode === 'FIREBASE') {
+    return !authSession.email || !authSession.emailVerified;
+  }
+  return true;
+}
+
+function canMutateData() {
+  if (isReadOnlyMode()) {
+    alert('Email belum login atau belum diverifikasi. Silakan masuk dengan email bendahara yang sudah diverifikasi untuk mengubah data.');
+    return false;
+  }
+  return true;
+}
+
+async function simpanKeCloudJikaAktif() {
+  if (!fbDb || !authSession.email || !authSession.emailVerified) {
+    updateCloudBadge('LOKAL');
+    return;
+  }
+  try {
+    updateCloudBadge('MENYIMPAN...');
+    const docRef = doc(fbDb, 'kas_rt_data', fbConfig.docId || 'kas_ngadirejo_rt01');
+    isApplyingRemoteSnapshot = true;
+    await setDoc(docRef, {
+      data: db,
+      updatedBy: authSession.email,
+      updatedAt: new Date().toISOString()
+    }, { merge: true });
+    updateCloudBadge('CLOUD AKTIF');
+  } catch (err) {
+    updateCloudBadge('GAGAL CLOUD');
+    console.error('Firestore write error:', err);
+  } finally {
+    setTimeout(() => { isApplyingRemoteSnapshot = false; }, 150);
+  }
+}
+
+function updateCloudBadge(statusText) {
+  const el = document.getElementById('cloudSyncBadge');
+  if (!el) return;
+  el.innerText = statusText;
+  if (statusText === 'CLOUD AKTIF') {
+    el.className = 'badge lunas';
+  } else if (statusText === 'GAGAL CLOUD') {
+    el.className = 'badge belum';
+  } else {
+    el.className = 'badge ungu';
+  }
 }
 
 function save(msg = '') {
   localStorage.setItem('selapanan_rt_v2', JSON.stringify(db));
   render();
   terapkanModePeran();
+  simpanKeCloudJikaAktif();
   if (msg) showToast(msg);
 }
 
-// ==========================================
-// AKSES LOGIN EMAIL (PENGURUS & TAMU)
-// ==========================================
-const AUTH_STORAGE_KEY = 'selapanan_rt_auth_v1';
-
-function hashPass(str) {
-  let h = 2166136261;
-  for (let i = 0; i < str.length; i++) {
-    h ^= str.charCodeAt(i);
-    h = Math.imul(h, 16777619);
+function initFirebaseIfConfigured() {
+  if (unsubscribeDoc) {
+    unsubscribeDoc();
+    unsubscribeDoc = null;
   }
-  return (h >>> 0).toString(16);
-}
+  if (!hasValidFirebaseConfig()) {
+    fbAuth = null;
+    fbDb = null;
+    updateCloudBadge('BELUM DIATUR');
+    return;
+  }
 
-let authState = JSON.parse(localStorage.getItem(AUTH_STORAGE_KEY) || 'null') || {
-  adminEmail: '',
-  adminPassHash: '',
-  guestEmail: '',
-  loggedInEmail: '',
-  role: '' // 'ADMIN' | 'GUEST' | 'READONLY' | ''
-};
+  const app = getApps().length
+    ? getApps()[0]
+    : initializeApp({
+        apiKey: fbConfig.apiKey.trim(),
+        authDomain: fbConfig.authDomain.trim(),
+        projectId: fbConfig.projectId.trim(),
+        storageBucket: (fbConfig.storageBucket || '').trim(),
+        appId: fbConfig.appId.trim()
+      });
 
-function saveAuthState() {
-  localStorage.setItem(AUTH_STORAGE_KEY, JSON.stringify(authState));
-}
+  fbAuth = getAuth(app);
+  fbDb = getFirestore(app);
 
-function isGuestReadOnly() {
-  return Boolean(authState.loggedInEmail && (authState.role === 'GUEST' || authState.role === 'READONLY'));
-}
-
-function masukModeBacaSaja() {
-  const emailInput = (document.getElementById('loginEmailInput')?.value || '').trim().toLowerCase();
-  const labelEmail = emailInput && emailInput.includes('@')
-    ? emailInput
-    : (authState.guestEmail || 'baca-saja@warga.rt');
-  authState.loggedInEmail = labelEmail;
-  authState.role = 'READONLY';
-  saveAuthState();
-  sinkronFormLogin();
-  showToast('Aktif: Mode Login Baca Saja');
-}
-
-function gantiModeAksesDariPengaturan() {
-  const sel = document.getElementById('setModeAkses');
-  if (!sel) return;
-  if (sel.value === 'READONLY') {
-    masukModeBacaSaja();
-  } else if (sel.value === 'ADMIN') {
-    if (isGuestReadOnly()) {
-      logoutEmail();
-      alert('Silakan masukkan email & kata sandi pengurus untuk beralih ke mode Pengurus.');
+  onAuthStateChanged(fbAuth, async (user) => {
+    if (user) {
+      authSession.mode = 'FIREBASE';
+      authSession.email = user.email || '';
+      authSession.emailVerified = Boolean(user.emailVerified);
+      localStorage.setItem(AUTH_UI_KEY, JSON.stringify(authSession));
+      sinkronFormLogin();
+      mulaiLanggananFirestore();
+    } else if (authSession.mode === 'FIREBASE') {
+      authSession.mode = '';
+      authSession.email = '';
+      authSession.emailVerified = false;
+      localStorage.setItem(AUTH_UI_KEY, JSON.stringify(authSession));
+      sinkronFormLogin();
     }
+  });
+}
+
+function mulaiLanggananFirestore() {
+  if (!fbDb) return;
+  if (unsubscribeDoc) unsubscribeDoc();
+  const docRef = doc(fbDb, 'kas_rt_data', fbConfig.docId || 'kas_ngadirejo_rt01');
+  updateCloudBadge('SINKRON...');
+
+  unsubscribeDoc = onSnapshot(docRef, (snap) => {
+    if (isApplyingRemoteSnapshot) return;
+    if (snap.exists()) {
+      const payload = snap.data();
+      if (payload && payload.data) {
+        db = normalisasiDB(payload.data);
+        localStorage.setItem('selapanan_rt_v2', JSON.stringify(db));
+        render();
+        terapkanModePeran();
+      }
+    } else if (authSession.emailVerified) {
+      simpanKeCloudJikaAktif();
+    }
+    updateCloudBadge('CLOUD AKTIF');
+  }, (err) => {
+    console.error('Firestore listener error:', err);
+    updateCloudBadge('ATURAN TERBATAS');
+  });
+}
+
+function pilihTabAuth(tab) {
+  const isLogin = tab === 'login';
+  document.getElementById('tabAuthLogin').classList.toggle('active', isLogin);
+  document.getElementById('tabAuthDaftar').classList.toggle('active', !isLogin);
+  document.getElementById('boxFormLogin').classList.toggle('hidden', !isLogin);
+  document.getElementById('boxFormDaftar').classList.toggle('hidden', isLogin);
+  setLoginFeedback('');
+}
+
+async function prosesDaftarEmail() {
+  setLoginFeedback('');
+  if (!hasValidFirebaseConfig() || !fbAuth) {
+    setLoginFeedback('Konfigurasi Firebase belum diisi. Klik "Konfigurasi Firebase Cloud" di bawah.');
+    return;
   }
+  const email = (document.getElementById('daftarEmailInput').value || '').trim().toLowerCase();
+  const pass = document.getElementById('daftarPassInput').value || '';
+  const passKonf = document.getElementById('daftarPassKonfInput').value || '';
+
+  if (!email || !email.includes('@')) {
+    setLoginFeedback('Masukkan alamat email aktif yang valid.');
+    return;
+  }
+  if (pass.length < 6) {
+    setLoginFeedback('Kata sandi minimal 6 karakter.');
+    return;
+  }
+  if (pass !== passKonf) {
+    setLoginFeedback('Konfirmasi kata sandi tidak sama.');
+    return;
+  }
+
+  try {
+    const cred = await createUserWithEmailAndPassword(fbAuth, email, pass);
+    await sendEmailVerification(cred.user);
+    authSession = {
+      mode: 'FIREBASE',
+      email: cred.user.email || email,
+      emailVerified: Boolean(cred.user.emailVerified)
+    };
+    localStorage.setItem(AUTH_UI_KEY, JSON.stringify(authSession));
+    pilihTabAuth('login');
+    document.getElementById('loginEmailInput').value = email;
+    document.getElementById('boxVerifikasiPending').classList.remove('hidden');
+    sinkronFormLogin();
+    setLoginFeedback('Akun dibuat! Tautan verifikasi telah dikirim ke ' + email + ' (cek Inbox / Spam).', false);
+    showToast('Email verifikasi dikirim');
+  } catch (err) {
+    setLoginFeedback('Gagal mendaftar: ' + (err.message || err.code));
+  }
+}
+
+async function prosesLoginEmail() {
+  setLoginFeedback('');
+  if (!hasValidFirebaseConfig() || !fbAuth) {
+    setLoginFeedback('Konfigurasi Firebase belum diisi. Klik "Konfigurasi Firebase Cloud" di bawah.');
+    return;
+  }
+  const email = (document.getElementById('loginEmailInput').value || '').trim().toLowerCase();
+  const pass = document.getElementById('loginPassInput').value || '';
+  if (!email || !email.includes('@')) {
+    setLoginFeedback('Masukkan alamat email aktif yang valid.');
+    return;
+  }
+  if (!pass) {
+    setLoginFeedback('Masukkan kata sandi.');
+    return;
+  }
+
+  try {
+    const cred = await signInWithEmailAndPassword(fbAuth, email, pass);
+    await cred.user.reload();
+    authSession = {
+      mode: 'FIREBASE',
+      email: cred.user.email || email,
+      emailVerified: Boolean(cred.user.emailVerified)
+    };
+    localStorage.setItem(AUTH_UI_KEY, JSON.stringify(authSession));
+
+    if (!cred.user.emailVerified) {
+      document.getElementById('boxVerifikasiPending').classList.remove('hidden');
+      setLoginFeedback('Login berhasil, tetapi email belum diverifikasi. Klik tautan verifikasi di email Anda lalu tekan "Cek Sudah Verifikasi".');
+      sinkronFormLogin();
+      return;
+    }
+
+    document.getElementById('boxVerifikasiPending').classList.add('hidden');
+    sinkronFormLogin();
+    showToast('Berhasil masuk dengan email terverifikasi');
+  } catch (err) {
+    setLoginFeedback('Gagal masuk: ' + (err.message || err.code));
+  }
+}
+
+async function kirimUlangVerifikasiEmail() {
+  if (!fbAuth || !fbAuth.currentUser) {
+    setLoginFeedback('Silakan masuk dengan email & kata sandi terlebih dahulu untuk mengirim ulang verifikasi.');
+    return alert('Masuk terlebih dahulu menggunakan email dan kata sandi Anda.');
+  }
+  try {
+    await sendEmailVerification(fbAuth.currentUser);
+    setLoginFeedback('Tautan verifikasi baru telah dikirim ke ' + (fbAuth.currentUser.email || '') + '.', false);
+    showToast('Email verifikasi dikirim ulang');
+  } catch (err) {
+    setLoginFeedback('Gagal mengirim email verifikasi: ' + (err.message || err.code));
+  }
+}
+
+async function cekStatusVerifikasiEmail() {
+  if (!fbAuth || !fbAuth.currentUser) {
+    setLoginFeedback('Silakan masuk kembali dengan email & kata sandi Anda.');
+    return alert('Silakan masuk terlebih dahulu.');
+  }
+  try {
+    await fbAuth.currentUser.reload();
+    const verified = Boolean(fbAuth.currentUser.emailVerified);
+    authSession.emailVerified = verified;
+    localStorage.setItem(AUTH_UI_KEY, JSON.stringify(authSession));
+    sinkronFormLogin();
+    if (verified) {
+      document.getElementById('boxVerifikasiPending').classList.add('hidden');
+      setLoginFeedback('Email sudah terverifikasi!', false);
+      showToast('Email terverifikasi • Akses aktif');
+    } else {
+      setLoginFeedback('Status masih belum terverifikasi. Pastikan tautan di email sudah diklik.');
+    }
+  } catch (err) {
+    setLoginFeedback('Gagal memeriksa status verifikasi: ' + (err.message || err.code));
+  }
+}
+
+async function logoutEmail() {
+  try {
+    if (fbAuth && fbAuth.currentUser) {
+      await signOut(fbAuth);
+    }
+  } catch (err) {
+    console.error(err);
+  }
+  if (unsubscribeDoc) {
+    unsubscribeDoc();
+    unsubscribeDoc = null;
+  }
+  authSession = { mode: '', email: '', emailVerified: false };
+  localStorage.setItem(AUTH_UI_KEY, JSON.stringify(authSession));
+  sinkronFormLogin();
+  showToast('Keluar dari sesi');
+}
+
+function resetSesiLogin() {
+  if (!confirm('Reset sesi login di perangkat ini?')) return;
+  logoutEmail();
+}
+
+function bukaModalKonfigFirebase() {
+  document.getElementById('fbApiKey').value = fbConfig.apiKey || '';
+  document.getElementById('fbAuthDomain').value = fbConfig.authDomain || '';
+  document.getElementById('fbProjectId').value = fbConfig.projectId || '';
+  document.getElementById('fbStorageBucket').value = fbConfig.storageBucket || '';
+  document.getElementById('fbAppId').value = fbConfig.appId || '';
+  document.getElementById('fbDocId').value = fbConfig.docId || 'kas_ngadirejo_rt01';
+  document.getElementById('modalFirebase').classList.remove('hidden');
+}
+
+function tutupModalFirebase() {
+  document.getElementById('modalFirebase').classList.add('hidden');
+}
+
+function simpanKonfigFirebase() {
+  fbConfig = {
+    apiKey: (document.getElementById('fbApiKey').value || '').trim(),
+    authDomain: (document.getElementById('fbAuthDomain').value || '').trim(),
+    projectId: (document.getElementById('fbProjectId').value || '').trim(),
+    storageBucket: (document.getElementById('fbStorageBucket').value || '').trim(),
+    appId: (document.getElementById('fbAppId').value || '').trim(),
+    docId: (document.getElementById('fbDocId').value || 'kas_ngadirejo_rt01').trim()
+  };
+  localStorage.setItem(FB_CFG_KEY, JSON.stringify(fbConfig));
+  tutupModalFirebase();
+  initFirebaseIfConfigured();
+  sinkronFormLogin();
+  showToast('Konfigurasi Firebase disimpan');
 }
 
 function terapkanModePeran() {
   const bar = document.getElementById('authStatusBar');
   const emailEl = document.getElementById('authUserEmail');
   const roleEl = document.getElementById('authRoleBadge');
-  if (!bar || !emailEl || !roleEl) return;
+  const verifEl = document.getElementById('authVerifyBadge');
+  const btnVerifBar = document.getElementById('btnKirimVerifBar');
 
-  if (authState.loggedInEmail) {
+  if (authSession.mode) {
     bar.classList.remove('hidden');
-    emailEl.innerText = authState.loggedInEmail;
-    if (authState.role === 'GUEST' || authState.role === 'READONLY') {
-      roleEl.innerText = authState.role === 'READONLY' ? 'MODE BACA SAJA' : 'TAMU (BACA SAJA)';
-      roleEl.className = 'badge tunggak';
-    } else {
-      roleEl.innerText = 'PENGURUS';
-      roleEl.className = 'badge lunas';
+    emailEl.innerText = authSession.email || '-';
+{
+      roleEl.innerText = authSession.emailVerified ? 'TERVERIFIKASI' : 'BELUM VERIFIKASI';
+      roleEl.className = authSession.emailVerified ? 'badge lunas' : 'badge tunggak';
+      verifEl.innerText = authSession.emailVerified ? 'EMAIL AKTIF' : 'PERLU VERIFIKASI';
+      verifEl.className = authSession.emailVerified ? 'badge lunas' : 'badge belum';
+      btnVerifBar.classList.toggle('hidden', Boolean(authSession.emailVerified));
     }
   } else {
     bar.classList.add('hidden');
   }
 
-  const readOnly = isGuestReadOnly();
+  const readOnly = isReadOnlyMode();
   document.querySelectorAll('button, input, select').forEach(el => {
-    if (el.closest('#loginModal') || el.closest('#authStatusBar') || el.closest('#modalDetailArsip')) return;
+    if (
+      el.closest('#loginModal') ||
+      el.closest('#authStatusBar') ||
+      el.closest('#modalDetailArsip') ||
+      el.closest('#modalFirebase')
+    ) return;
     if (el.id === 'cariNama') return;
     if (readOnly) {
       if (el.tagName === 'BUTTON') {
@@ -1158,156 +1532,24 @@ function terapkanModePeran() {
       }
     }
   });
+
+  const infoEmail = document.getElementById('setInfoEmail');
+  const infoVerif = document.getElementById('setInfoVerif');
+  const infoMode = document.getElementById('setInfoMode');
+  if (infoEmail) infoEmail.innerText = authSession.email || 'Belum login';
+  if (infoVerif) infoVerif.innerText = authSession.emailVerified ? 'Terverifikasi' : 'Belum terverifikasi';
+  if (infoMode) infoMode.innerText = readOnly ? 'Baca Saja (Terkunci)' : 'Aktif Mengubah Data';
 }
 
 function sinkronFormLogin() {
   const modal = document.getElementById('loginModal');
-  const setupBox = document.getElementById('boxSetupAkun');
-  const loginBox = document.getElementById('boxFormLogin');
-  if (!modal || !setupBox || !loginBox) return;
-
-  if (authState.loggedInEmail) {
+  if (!modal) return;
+  if (authSession.mode) {
     modal.classList.add('hidden');
   } else {
     modal.classList.remove('hidden');
-    if (!authState.adminEmail || !authState.adminPassHash) {
-      setupBox.classList.remove('hidden');
-      loginBox.classList.add('hidden');
-      document.getElementById('setupEmail').value = authState.adminEmail || '';
-      document.getElementById('setupGuestEmail').value = authState.guestEmail || '';
-    } else {
-      setupBox.classList.add('hidden');
-      loginBox.classList.remove('hidden');
-      document.getElementById('loginEmailInput').value = authState.adminEmail || '';
-      document.getElementById('loginPassInput').value = '';
-    }
   }
-
-  const setAdminInp = document.getElementById('setEmailPengurus');
-  const setGuestInp = document.getElementById('setEmailTamu');
-  if (setAdminInp) setAdminInp.value = authState.adminEmail || '';
-  if (setGuestInp) setGuestInp.value = authState.guestEmail || '';
-  const setModeSel = document.getElementById('setModeAkses');
-  if (setModeSel) setModeSel.value = isGuestReadOnly() ? 'READONLY' : 'ADMIN';
-
   terapkanModePeran();
-}
-
-function simpanSetupAkunEmail() {
-  const email = (document.getElementById('setupEmail').value || '').trim().toLowerCase();
-  const pass = document.getElementById('setupPass').value || '';
-  const guest = (document.getElementById('setupGuestEmail').value || '').trim().toLowerCase();
-
-  if (!email || !email.includes('@')) return alert('Masukkan alamat email pengurus yang valid.');
-  if (pass.length < 6) return alert('Kata sandi minimal 6 karakter.');
-
-  authState.adminEmail = email;
-  authState.adminPassHash = hashPass(pass);
-  authState.guestEmail = guest && guest.includes('@') ? guest : '';
-  authState.loggedInEmail = email;
-  authState.role = 'ADMIN';
-  saveAuthState();
-  sinkronFormLogin();
-  showToast('Akun email pengurus aktif');
-}
-
-function setLoginFeedback(msg) {
-  const fb = document.getElementById('loginFeedback');
-  if (fb) fb.innerText = msg || '';
-}
-
-function aksesLangsungDev() {
-  const inpEmail = (document.getElementById('loginEmailInput')?.value || '').trim().toLowerCase();
-  const email = inpEmail && inpEmail.includes('@')
-    ? inpEmail
-    : (authState.adminEmail || 'dev-pengurus@rt.local');
-  authState.loggedInEmail = email;
-  authState.role = 'ADMIN';
-  saveAuthState();
-  sinkronFormLogin();
-  showToast('Akses langsung masuk (Mode Dev)');
-}
-
-function prosesLoginEmail() {
-  setLoginFeedback('');
-  const email = (document.getElementById('loginEmailInput').value || '').trim().toLowerCase();
-  const pass = document.getElementById('loginPassInput').value || '';
-  if (!email || !email.includes('@')) {
-    setLoginFeedback('Masukkan alamat email yang valid (contoh: nama@email.com).');
-    return alert('Masukkan alamat email yang valid.');
-  }
-
-  const adminEmail = (authState.adminEmail || '').toLowerCase();
-  const guestEmail = (authState.guestEmail || '').toLowerCase();
-
-  if (guestEmail && email === guestEmail) {
-    authState.loggedInEmail = email;
-    authState.role = 'GUEST';
-    saveAuthState();
-    sinkronFormLogin();
-    showToast('Masuk sebagai Tamu (Mode Baca Saja)');
-    return;
-  }
-
-  if (adminEmail && email === adminEmail && authState.adminPassHash && pass && hashPass(pass) !== authState.adminPassHash) {
-    setLoginFeedback('Kata sandi tidak cocok, tetap diizinkan masuk sementara (Mode Dev).');
-  }
-
-  authState.loggedInEmail = email;
-  authState.role = 'ADMIN';
-  saveAuthState();
-  sinkronFormLogin();
-  showToast('Masuk sementara dengan email: ' + email);
-}
-
-function bukaAturEmailPengurus() {
-  authState.loggedInEmail = '';
-  authState.role = '';
-  const adminBackup = authState.adminEmail;
-  authState.adminEmail = '';
-  saveAuthState();
-  sinkronFormLogin();
-  if (adminBackup) document.getElementById('setupEmail').value = adminBackup;
-}
-
-function simpanAksesEmail() {
-  if (isGuestReadOnly()) return alert('Mode tamu hanya dapat melihat data.');
-  const email = (document.getElementById('setEmailPengurus').value || '').trim().toLowerCase();
-  const passBaru = document.getElementById('setPassPengurus').value || '';
-  const guest = (document.getElementById('setEmailTamu').value || '').trim().toLowerCase();
-
-  if (!email || !email.includes('@')) return alert('Masukkan email pengurus yang valid.');
-  if (!authState.adminPassHash && passBaru.length < 6) {
-    return alert('Kata sandi pengurus minimal 6 karakter.');
-  }
-  if (passBaru && passBaru.length < 6) {
-    return alert('Kata sandi baru minimal 6 karakter.');
-  }
-
-  authState.adminEmail = email;
-  if (passBaru) authState.adminPassHash = hashPass(passBaru);
-  authState.guestEmail = guest && guest.includes('@') ? guest : '';
-  if (authState.loggedInEmail) authState.loggedInEmail = email;
-  authState.role = 'ADMIN';
-  document.getElementById('setPassPengurus').value = '';
-  saveAuthState();
-  sinkronFormLogin();
-  showToast('Pengaturan akses email disimpan');
-}
-
-function logoutEmail() {
-  authState.loggedInEmail = '';
-  authState.role = '';
-  saveAuthState();
-  sinkronFormLogin();
-  showToast('Sesi login dikunci');
-}
-
-function resetSesiLogin() {
-  if (!confirm('Reset data akun login email di perangkat ini?')) return;
-  authState = { adminEmail: '', adminPassHash: '', guestEmail: '', loggedInEmail: '', role: '' };
-  saveAuthState();
-  sinkronFormLogin();
 }
 
 function rupiah(n) {
@@ -1366,8 +1608,8 @@ function setFilter(f, el) {
   render();
 }
 
-// PENGATURAN
 function simpanSetting() {
+  if (!canMutateData()) return;
   db.setting = {
     wilayah: document.getElementById('setWilayah').value.trim() || 'Desa Ngadirejo - RT 01',
     ketua: document.getElementById('setKetua').value.trim(),
@@ -1384,8 +1626,8 @@ function simpanSetting() {
   save('Pengaturan RT disimpan');
 }
 
-// WARGA MODAL
 function bukaModalWarga(idx = -1) {
+  if (!canMutateData()) return;
   document.getElementById('editWargaIdx').value = idx;
   if (idx >= 0) {
     const w = db.warga[idx];
@@ -1409,9 +1651,9 @@ function tutupModalWarga() {
 }
 
 function simpanAnggotaLangsung() {
+  if (!canMutateData()) return;
   const nama = document.getElementById('anggotaNama').value.trim();
   if (!nama) return alert('Nama anggota wajib diisi!');
-
   db.warga.push({
     nama,
     hp: '',
@@ -1422,12 +1664,12 @@ function simpanAnggotaLangsung() {
     saldoTitipan: 0,
     bayarRincian: null
   });
-
   document.getElementById('anggotaNama').value = '';
   save('Anggota ' + nama + ' ditambahkan');
 }
 
 function simpanWarga() {
+  if (!canMutateData()) return;
   const idx = +document.getElementById('editWargaIdx').value;
   const nama = document.getElementById('wargaNama').value.trim();
   const hp = document.getElementById('wargaHp').value.trim();
@@ -1450,6 +1692,7 @@ function simpanWarga() {
 }
 
 function bukaModalTitip(idx) {
+  if (!canMutateData()) return;
   const w = db.warga[idx];
   const tag = hitungTagihanWarga(w);
   document.getElementById('titipWargaIdx').value = idx;
@@ -1494,6 +1737,7 @@ function terapkanTitipanKeTagihan(w) {
 }
 
 function simpanTitipan() {
+  if (!canMutateData()) return;
   const idx = +document.getElementById('titipWargaIdx').value;
   const jml = +document.getElementById('titipJumlah').value;
   const mode = document.getElementById('titipMode').value;
@@ -1521,6 +1765,7 @@ function simpanTitipan() {
 }
 
 function hapusWarga(idx) {
+  if (!canMutateData()) return;
   const w = db.warga[idx];
   const punyaTahunan = db.pinjamanTahunan.some(p => !p.lunas && p.nama === w.nama);
   if (w.pinjam > 0 || punyaTahunan) return alert('Warga masih memiliki pinjaman aktif, lunasi dahulu sebelum menghapus.');
@@ -1529,8 +1774,8 @@ function hapusWarga(idx) {
   save('Warga dihapus');
 }
 
-// PEMBAYARAN IURAN SELAPANAN
 function bayar(i) {
+  if (!canMutateData()) return;
   const w = db.warga[i];
   if (w.iuran) return;
   const tag = hitungTagihanWarga(w);
@@ -1590,6 +1835,7 @@ function bayar(i) {
 }
 
 function batalBayar(i) {
+  if (!canMutateData()) return;
   const w = db.warga[i];
   if (!w.iuran || !w.bayarRincian) return;
   const r = w.bayarRincian;
@@ -1631,6 +1877,7 @@ function kirimWA(i) {
 }
 
 function bukaModalSaldoAwal() {
+  if (!canMutateData()) return;
   document.getElementById('inputSaldoAwal').value = Number(db.saldoAwal ?? db.saldo ?? 0);
   document.getElementById('ketSaldoAwal').value = '';
   document.getElementById('modalSaldoAwal').classList.remove('hidden');
@@ -1641,6 +1888,7 @@ function tutupModalSaldoAwal() {
 }
 
 function simpanSaldoAwal() {
+  if (!canMutateData()) return;
   const baru = +document.getElementById('inputSaldoAwal').value;
   if (isNaN(baru)) return alert('Masukkan nominal saldo awal yang valid.');
   const lama = Number(db.saldoAwal ?? 0);
@@ -1722,6 +1970,7 @@ function buatSnapshotPeriode(catatan = '') {
 }
 
 function jalankanTutupPeriode(catatan = '', tglBaru = '', keBaru = null) {
+  if (!canMutateData()) return;
   const saldoAkhirPeriode = Number(db.saldo || 0);
   const snap = buatSnapshotPeriode(catatan);
   db.arsipPeriode.unshift(snap);
@@ -1778,31 +2027,19 @@ function jalankanTutupPeriode(catatan = '', tglBaru = '', keBaru = null) {
 }
 
 function resetSelapanan() {
+  if (!canMutateData()) return;
   if (!confirm('Tutup buku selapanan ini & mulai selapanan baru?\n\nCatatan:\n- Snapshot periode ini akan disimpan ke menu Arsip.\n- Saldo kas saat ini otomatis terakumulasi menjadi Saldo Awal putaran berikutnya.\n- Saldo titipan warga otomatis dipakai untuk melunasi tagihan jika mencukupi.\n- Warga yang masih BELUM BAYAR akan otomatis terakumulasi tunggakan ke putaran berikutnya.')) return;
   jalankanTutupPeriode('Tutup buku dari menu Iuran', '');
 }
 
 function buatLembarPeriodeBaru() {
+  if (!canMutateData()) return;
   const keBaru = +document.getElementById('periodeBaruKe').value || (Number(db.ke) + 1);
   const tglBaru = document.getElementById('periodeBaruTgl').value || db.tanggal;
   const catatan = document.getElementById('periodeBaruCatatan').value || '';
   document.getElementById('periodeBaruCatatan').value = '';
   jalankanTutupPeriode(catatan, tglBaru, keBaru);
 }
-
-function simpanKoreksiPeriodeAktif() {
-  const keKoreksi = +document.getElementById('editPeriodeAktifKe').value;
-  const tglKoreksi = document.getElementById('editPeriodeAktifTgl').value;
-  if (!keKoreksi || keKoreksi < 1) return alert('Nomor Selapanan Ke- harus minimal 1.');
-  if (!tglKoreksi) return alert('Tanggal Selapanan wajib diisi.');
-  db.ke = keKoreksi;
-  db.tanggal = tglKoreksi;
-  const inpKeBaru = document.getElementById('periodeBaruKe');
-  if (inpKeBaru) inpKeBaru.value = keKoreksi + 1;
-  save(`Periode aktif diperbarui: Ke-${db.ke} (${formatTanggalIndo(db.tanggal)})`);
-}
-
-let arsipDetailAktifIdx = -1;
 
 function buildArsipReportHTML(a) {
   const wilayahTxt = (a.wilayah || db.setting.wilayah || 'Desa Ngadirejo - RT 01').toUpperCase();
@@ -2090,7 +2327,6 @@ function exportDOCArsipAktif() {
 
   const pageBreak = `<br clear="all" style="page-break-before:always;mso-break-type:section-break">`;
 
-  // Kop & logo hanya pada lembar pertama (halA)
   const halA = `
     ${buildDocKopHTML(a, 'BAGIAN A', true)}
     <div class="sec-title">A. RINGKASAN KAS UTAMA RT</div>
@@ -2233,6 +2469,7 @@ function tutupModalDetailArsip() {
 }
 
 function hapusArsip(idx) {
+  if (!canMutateData()) return;
   const a = db.arsipPeriode[idx];
   if (!a) return;
   if (!confirm(`Hapus arsip Selapanan Ke-${a.ke} (${formatTanggalIndo(a.tanggal)})?\nTindakan ini tidak dapat dibatalkan.`)) return;
@@ -2241,6 +2478,7 @@ function hapusArsip(idx) {
 }
 
 function bukaModalEditArsip(idx) {
+  if (!canMutateData()) return;
   const a = db.arsipPeriode[idx];
   if (!a) return;
   document.getElementById('editArsipIdx').value = idx;
@@ -2258,6 +2496,7 @@ function tutupModalEditArsip() {
 }
 
 function simpanEditArsip() {
+  if (!canMutateData()) return;
   const idx = +document.getElementById('editArsipIdx').value;
   const a = db.arsipPeriode[idx];
   if (!a) return;
@@ -2290,6 +2529,7 @@ function simpanEditArsip() {
 }
 
 function resetKeuangan() {
+  if (!canMutateData()) return;
   const konf1 = confirm('PERINGATAN: Reset Keuangan akan mengosongkan seluruh saldo kas, mutasi, pinjaman, dana kematian, arsip, serta menolkan iuran/tunggakan/titipan/pinjaman warga.\n\nLanjutkan reset keuangan?');
   if (!konf1) return;
   const ketik = prompt('Ketik RESET untuk mengonfirmasi penghapusan seluruh data keuangan:');
@@ -2338,9 +2578,6 @@ function resetKeuangan() {
   save('Seluruh data keuangan telah direset ke 0');
 }
 
-// ==========================================
-// 1. LOGIKA PINJAMAN SELAPANAN
-// ==========================================
 function updatePreviewSelapanan() {
   const jml = +document.getElementById('pinjamJumlah').value || 0;
   document.getElementById('previewBungaSelapanan').innerText = '+ ' + rupiah(hitungBungaSelapanan(jml));
@@ -2353,6 +2590,7 @@ function lunasiPenuhSelapanan() {
 }
 
 function catatPinjamSelapanan() {
+  if (!canMutateData()) return;
   const idx = document.getElementById('pinjamWarga').value;
   const jml = +document.getElementById('pinjamJumlah').value;
   if (idx === '' || !jml || jml <= 0) return alert('Pilih warga dan isi jumlah pinjaman dengan benar.');
@@ -2372,6 +2610,7 @@ function catatPinjamSelapanan() {
 }
 
 function bayarPokokSelapanan() {
+  if (!canMutateData()) return;
   const idx = document.getElementById('angsurWarga').value;
   const jml = +document.getElementById('angsurJumlah').value;
   if (idx === '' || !jml || jml <= 0) return alert('Pilih peminjam dan isi nominal bayar pokok.');
@@ -2384,9 +2623,6 @@ function bayarPokokSelapanan() {
   save(`Angsuran pokok ${w.nama} dicatat`);
 }
 
-// ==========================================
-// 2. LOGIKA PINJAMAN TAHUNAN (POKOK + BUNGA)
-// ==========================================
 function setOtomatisJatuhTempo() {
   const tglCair = document.getElementById('tahunanTglCair').value;
   if (!tglCair) return;
@@ -2405,6 +2641,7 @@ function updatePreviewTahunan() {
 }
 
 function catatPinjamTahunan() {
+  if (!canMutateData()) return;
   const wIdx = document.getElementById('tahunanWarga').value;
   const pokok = +document.getElementById('tahunanJumlah').value;
   const persen = +document.getElementById('tahunanPersen').value;
@@ -2451,6 +2688,7 @@ function catatPinjamTahunan() {
 }
 
 function lunasiPinjamanTahunan(idx) {
+  if (!canMutateData()) return;
   const p = db.pinjamanTahunan[idx];
   if (!p || p.lunas) return;
   if (!confirm(`Konfirmasi pelunasan Pinjaman Tahunan atas nama ${p.nama}?\n\nPokok: ${rupiah(p.pokok)}\nBunga (${p.persen}%): ${rupiah(p.bungaRp)}\nTotal Masuk Kas: ${rupiah(p.totalPelunasan)}`)) return;
@@ -2479,6 +2717,7 @@ function kirimWATahunan(idx) {
 }
 
 function hapusPinjamanTahunan(idx) {
+  if (!canMutateData()) return;
   const p = db.pinjamanTahunan[idx];
   if (!p.lunas) return alert('Hanya riwayat pinjaman tahunan yang sudah LUNAS yang bisa dihapus.');
   if (!confirm(`Hapus arsip pelunasan tahunan ${p.nama}?`)) return;
@@ -2486,8 +2725,8 @@ function hapusPinjamanTahunan(idx) {
   save('Arsip pinjaman tahunan dihapus');
 }
 
-// MUTASI KAS LAIN
 function tambahMutasiKas() {
+  if (!canMutateData()) return;
   const jenis = document.getElementById('kasJenis').value;
   const nom = +document.getElementById('kasNominal').value;
   const ket = document.getElementById('kasKet').value.trim();
@@ -2500,12 +2739,13 @@ function tambahMutasiKas() {
   save('Mutasi kas dicatat');
 }
 
-// DANA KEMATIAN TERPISAH
 function toggleFormKematian() {
+  if (!canMutateData()) return;
   document.getElementById('formKematian').classList.toggle('hidden');
 }
 
 function buatKematian() {
+  if (!canMutateData()) return;
   const nama = document.getElementById('namaAlm').value.trim();
   if (!nama) return alert('Isi nama almarhum/almarhumah.');
   db.kematian.unshift({
@@ -2522,6 +2762,7 @@ function buatKematian() {
 }
 
 function bayarKematian(ki, wi) {
+  if (!canMutateData()) return;
   const k = db.kematian[ki];
   if (k.warga[wi].bayar) return;
   k.warga[wi].bayar = true;
@@ -2530,23 +2771,12 @@ function bayarKematian(ki, wi) {
 }
 
 function serahkanKematian(ki) {
+  if (!canMutateData()) return;
   if (!confirm('Konfirmasi uang santunan kematian sudah diserahkan ke keluarga? (Tidak memotong Kas Utama RT)')) return;
   db.kematian[ki].diserahkan = true;
   save('Santunan kematian diserahkan');
 }
 
-// EXPORT & BACKUP
-function exportDOC() {
-  const html = document.getElementById('areaLaporan').innerHTML;
-  const full = `<html><head><meta charset="utf-8"><style>body{font-family:Arial}table{width:100%;border-collapse:collapse}td,th{border:1px solid #999;padding:6px}</style></head><body>${html}</body></html>`;
-  const blob = new Blob(['\ufeff', full], { type: 'application/msword' });
-  const a = document.createElement('a');
-  a.href = URL.createObjectURL(blob);
-  a.download = `Laporan-Selapanan-ke-${db.ke}.doc`;
-  a.click();
-}
-
-// RENDER UI
 function render() {
   document.getElementById('hdrWilayah').innerText = db.setting.wilayah;
   document.getElementById('keSelapanan').innerText = db.ke;
@@ -2564,12 +2794,9 @@ function render() {
   document.getElementById('setNominalDenda').value = db.setting.nominalDenda || 2000;
   document.getElementById('setMaxPinjam').value = db.setting.max;
   document.getElementById('infoBunga').innerText = db.setting.bunga;
+
   const elPeriodeAktifTgl = document.getElementById('periodeAktifTgl');
   if (elPeriodeAktifTgl) elPeriodeAktifTgl.innerText = formatTanggalIndo(db.tanggal);
-  const elEditKe = document.getElementById('editPeriodeAktifKe');
-  if (elEditKe) elEditKe.value = db.ke;
-  const elEditTgl = document.getElementById('editPeriodeAktifTgl');
-  if (elEditTgl) elEditTgl.value = db.tanggal;
   const elBaruKe = document.getElementById('periodeBaruKe');
   if (elBaruKe && !elBaruKe.value) elBaruKe.value = Number(db.ke) + 1;
   const elBaruTgl = document.getElementById('periodeBaruTgl');
@@ -2798,7 +3025,68 @@ function render() {
     : '<div style="text-align:center;color:var(--muted);padding:14px;font-size:12px">Belum ada arsip periode tersimpan.</div>';
 }
 
+Object.assign(window, {
+  pindah,
+  pindahKeMenuPeriode,
+  pilihMenuPinjaman,
+  setFilter,
+  simpanSetting,
+  bukaModalWarga,
+  tutupModalWarga,
+  simpanAnggotaLangsung,
+  simpanWarga,
+  bukaModalTitip,
+  tutupModalTitip,
+  setCepatTitip,
+  setCepatTitipTagihan,
+  simpanTitipan,
+  hapusWarga,
+  bayar,
+  batalBayar,
+  kirimWA,
+  bukaModalSaldoAwal,
+  tutupModalSaldoAwal,
+  simpanSaldoAwal,
+  resetSelapanan,
+  buatLembarPeriodeBaru,
+  lihatDetailArsip,
+  cetakPDFArsipAktif,
+  exportDOCArsipAktif,
+  tutupModalDetailArsip,
+  hapusArsip,
+  bukaModalEditArsip,
+  tutupModalEditArsip,
+  simpanEditArsip,
+  resetKeuangan,
+  updatePreviewSelapanan,
+  lunasiPenuhSelapanan,
+  catatPinjamSelapanan,
+  bayarPokokSelapanan,
+  setOtomatisJatuhTempo,
+  updatePreviewTahunan,
+  catatPinjamTahunan,
+  lunasiPinjamanTahunan,
+  kirimWATahunan,
+  hapusPinjamanTahunan,
+  tambahMutasiKas,
+  toggleFormKematian,
+  buatKematian,
+  bayarKematian,
+  serahkanKematian,
+  pilihTabAuth,
+  prosesDaftarEmail,
+  prosesLoginEmail,
+  kirimUlangVerifikasiEmail,
+  cekStatusVerifikasiEmail,
+  logoutEmail,
+  resetSesiLogin,
+  bukaModalKonfigFirebase,
+  tutupModalFirebase,
+  simpanKonfigFirebase
+});
+
 render();
+initFirebaseIfConfigured();
 sinkronFormLogin();
 terapkanModePeran();
 </script>

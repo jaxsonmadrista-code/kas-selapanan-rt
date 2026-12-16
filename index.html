@@ -2884,6 +2884,13 @@ function serahkanKematian(ki) {
   db.kematian[ki].diserahkan = true;
   save('Santunan kematian diserahkan');
 }
+function hapusKematian(ki) {
+  if (!canMutateData()) return;
+  const k = db.kematian[ki];
+  if (!k) return;
+  db.kematian.splice(ki, 1);
+  save(`Catatan dana kematian ${k.nama} dihapus`);
+}
 
 function render() {
   document.getElementById('hdrWilayah').innerText = db.setting.wilayah;
@@ -3100,8 +3107,9 @@ function render() {
       <div class="card-title"><span>🕊️ ${k.nama}</span><span class="badge ${k.diserahkan ? 'lunas' : 'tunggak'}">${k.diserahkan ? 'DISERAHKAN' : 'PROSES'}</span></div>
       <small style="color:var(--muted)">Tgl: ${formatTanggalIndo(k.tanggal)} • ${k.alamat}<br>Terkumpul: <b style="color:var(--gold-bright)">${rupiah(k.terkumpul)}</b> (${sudahCount}/${k.warga.length} warga)</small>
       <table><tr><th>Nama</th><th>Iuran</th><th>Status</th><th>Aksi</th></tr>${rows}</table>
-      ${k.diserahkan ? '' : `<button class="btn-red" onclick="serahkanKematian(${ki})" style="margin-top:10px">✅ Serahkan Santunan (${rupiah(k.terkumpul)})</button>`}
-    </div>`;
+    ${k.diserahkan ? `<button class="btn-gray" onclick="hapusKematian(${ki})" style="margin-top:10px;width:100%">🗑️ Hapus / Kosongkan Catatan Ini</button>` : `<button class="btn-red" onclick="serahkanKematian(${ki})" style="margin-top:10px">✅ Serahkan Santunan ke Keluarga</button>`}
+</div>';
+
   }).join('') || '<div class="card" style="text-align:center;color:var(--muted)">Belum ada catatan dana kematian.</div>';
 
   const arsipList = db.arsipPeriode || [];

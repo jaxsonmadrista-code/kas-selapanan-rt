@@ -1,4 +1,4 @@
-const CACHE_NAME = 'kas-selapanan-rt-v1';
+const CACHE_NAME = 'kas-selapanan-rt-v2';
 
 self.addEventListener('install', (event) => {
   self.skipWaiting();

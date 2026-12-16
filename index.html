@@ -436,6 +436,80 @@
     @page { size: A4 portrait; margin: 14mm; }
   }
 </style>
+  <style>
+  .custom-modal-overlay {
+    display: none;
+    position: fixed;
+    top: 0; left: 0; width: 100%; height: 100%;
+    background: rgba(0, 0, 0, 0.75);
+    z-index: 99999;
+    justify-content: center;
+    align-items: center;
+  }
+  .custom-modal-box {
+    background: #1b212a;
+    color: #ffffff;
+    padding: 20px;
+    border-radius: 12px;
+    border: 1px solid #2a323e;
+    width: 85%;
+    max-width: 360px;
+    box-shadow: 0 8px 24px rgba(0,0,0,0.6);
+    font-family: sans-serif;
+  }
+  .custom-modal-title {
+    font-size: 16px;
+    font-weight: bold;
+    margin-bottom: 10px;
+    color: #f5d061;
+  }
+  .custom-modal-desc {
+    font-size: 13px;
+    color: #cbd5e1;
+    margin-bottom: 14px;
+    line-height: 1.4;
+  }
+  .custom-modal-err {
+    font-size: 12px;
+    color: #f87171;
+    margin-bottom: 10px;
+    display: none;
+  }
+  .custom-modal-input {
+    width: 100%;
+    padding: 10px 12px;
+    border-radius: 8px;
+    border: 1px solid #2a323e;
+    background: #0b0d10;
+    color: #ffffff;
+    font-size: 16px;
+    box-sizing: border-box;
+    margin-bottom: 18px;
+  }
+  .custom-modal-actions {
+    display: flex;
+    justify-content: flex-end;
+    gap: 10px;
+  }
+  .btn-batal-modal {
+    background: transparent;
+    color: #94a3b8;
+    border: 1px solid #2a323e;
+    padding: 8px 16px;
+    border-radius: 8px;
+    cursor: pointer;
+  }
+  .btn-oke-modal {
+    background: #16a34a;
+    color: #ffffff;
+    border: none;
+    padding: 8px 20px;
+    border-radius: 8px;
+    font-weight: bold;
+    cursor: pointer;
+  }
+</style>
+
 </head>
 <body>
 
@@ -1782,29 +1856,16 @@ function hapusWarga(idx) {
   save('Warga dihapus');
 }
 
-function bayar(i) {
-  if (!canMutateData()) return;
+function tutupModalBayar() {
+  document.getElementById('modalBayar').style.display = 'none';
+}
+
+function prosesSimpanBayar(i, uangDiterima) {
   const w = db.warga[i];
-  if (w.iuran) return;
   const tag = hitungTagihanWarga(w);
   const titipanAwal = Number(w.saldoTitipan || 0);
   const pakaiTitipan = Math.min(titipanAwal, tag.total);
   const sisaKurang = Math.max(0, tag.total - pakaiTitipan);
-
-  let uangDiterima = sisaKurang;
-  if (sisaKurang > 0) {
-    const inputUang = prompt(
-      `Tagihan ${w.nama}: ${rupiah(tag.total)}` +
-      (pakaiTitipan > 0 ? ` (terpotong titipan ${rupiah(pakaiTitipan)}, kurang ${rupiah(sisaKurang)})` : '') +
-      `\n\nMasukkan uang yang diserahkan (misal 50000). Jika lebih, kelebihannya otomatis jadi saldo titipan:`,
-      sisaKurang
-    );
-    if (inputUang === null) return;
-    uangDiterima = Number(inputUang);
-    if (isNaN(uangDiterima) || uangDiterima < sisaKurang) {
-      return alert('Uang yang dimasukkan kurang dari tagihan (' + rupiah(sisaKurang) + ').');
-    }
-  }
 
   const lebihJadiTitipan = sisaKurang > 0 ? (uangDiterima - sisaKurang) : 0;
   w.saldoTitipan = titipanAwal - pakaiTitipan + lebihJadiTitipan;
@@ -1814,12 +1875,12 @@ function bayar(i) {
   w.bungaTunggakan = 0;
   db.saldo += uangDiterima;
 
-  const ketBayar = [];
-  if (tag.tunggak > 0) ketBayar.push(`tunggakan ${rupiah(tag.tunggak)}`);
-  if (tag.bungaLalu > 0) ketBayar.push(`tunggakan bunga ${rupiah(tag.bungaLalu)}`);
-  ketBayar.push(`iuran ke-${db.ke} ${rupiah(tag.wajib)}`);
-  if (tag.bungaBaru > 0) ketBayar.push(`bunga ${rupiah(tag.bungaBaru)}`);
-  if (tag.denda > 0) ketBayar.push(`denda ${rupiah(tag.denda)}`);
+  let ketBayar = [];
+  if (tag.iuran > 0) ketBayar.push('iuran');
+  if (tag.bunga > 0) ketBayar.push('bunga');
+  if (tag.angsuran > 0) ketBayar.push('angsuran');
+  if (ketBayar.length === 0) ketBayar.push('tagihan');
+
   if (uangDiterima > 0) {
     db.mutasi.unshift({
       tgl: db.tanggal,
@@ -1840,6 +1901,45 @@ function bayar(i) {
     `${w.nama} lunas (${rupiah(tag.total)})` +
     (lebihJadiTitipan > 0 ? ` • Sisa ${rupiah(lebihJadiTitipan)} jadi titipan` : '')
   );
+}
+
+function bayar(i) {
+  if (!canMutateData()) return;
+  const w = db.warga[i];
+  if (w.iuran) return;
+  const tag = hitungTagihanWarga(w);
+  const titipanAwal = Number(w.saldoTitipan || 0);
+  const pakaiTitipan = Math.min(titipanAwal, tag.total);
+  const sisaKurang = Math.max(0, tag.total - pakaiTitipan);
+
+  if (sisaKurang <= 0) {
+    prosesSimpanBayar(i, 0);
+    return;
+  }
+
+  const modal = document.getElementById('modalBayar');
+  const title = document.getElementById('modalTitle');
+  const errEl = document.getElementById('modalErr');
+  const input = document.getElementById('modalInput');
+  const btnOke = document.getElementById('btnKonfirmasiBayar');
+
+  title.innerText = `Tagihan ${w.nama}: ${rupiah(tag.total)}` +
+    (pakaiTitipan > 0 ? ` (terpotong titipan ${rupiah(pakaiTitipan)}, kurang ${rupiah(sisaKurang)})` : '');
+  errEl.style.display = 'none';
+  input.value = sisaKurang;
+  modal.style.display = 'flex';
+  input.focus();
+
+  btnOke.onclick = function() {
+    const uangDiterima = Number(input.value);
+    if (isNaN(uangDiterima) || uangDiterima < sisaKurang) {
+      errEl.innerText = 'Uang yang dimasukkan kurang dari tagihan (' + rupiah(sisaKurang) + ').';
+      errEl.style.display = 'block';
+      return;
+    }
+    tutupModalBayar();
+    prosesSimpanBayar(i, uangDiterima);
+  };
 }
 
 function batalBayar(i) {
@@ -3105,6 +3205,21 @@ terapkanModePeran();
     });
   }
 </script>
+<div id="modalBayar" class="custom-modal-overlay">
+  <div class="custom-modal-box">
+    <div id="modalTitle" class="custom-modal-title"></div>
+    <div id="modalDesc" class="custom-modal-desc">
+      Masukkan uang yang diserahkan (misal 50000). Jika lebih, kelebihannya otomatis jadi saldo titipan:
+    </div>
+    <div id="modalErr" class="custom-modal-err"></div>
+    <input type="number" id="modalInput" class="custom-modal-input" placeholder="Masukkan nominal...">
+    <div class="custom-modal-actions">
+      <button type="button" class="btn-batal-modal" onclick="tutupModalBayar()">Batal</button>
+      <button type="button" class="btn-oke-modal" id="btnKonfirmasiBayar">Oke</button>
+    </div>
+  </div>
+</div>
+
 
 </body>
 </html>
